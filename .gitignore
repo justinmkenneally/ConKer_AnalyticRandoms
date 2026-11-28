@@ -1,0 +1,5 @@
+*.fits
+*.npy
+*.out
+*.err
+*.txt
