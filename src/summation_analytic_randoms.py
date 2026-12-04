@@ -189,18 +189,36 @@ def Summation2PCF(data_file: str, rand_file: str, cfg_file: str, ell_max: int,
     for ell_idx in range(len(ell_step)):
         corr_dict['W'+str(ell_step[ell_idx])] = np.zeros(len(corr_dict['s']))
 
+    # if use_moments:
+    #     # Initalize the moments dictionary for data storage
+    #     moment_dict = {}
+        
+    #     # Set s and initialize B to 0
+    #     moment_dict['s'] = s_values
+        
+    #     # For each ell initialize W_ell
+    #     for ell_idx in range(len(ell_step)):
+    #         moment_dict['mu1_'+str(ell_step[ell_idx])] = np.zeros(len(moment_dict['s']))
+    #         moment_dict['mu2_'+str(ell_step[ell_idx])] = np.zeros(len(moment_dict['s']))
+    #         moment_dict['mu3_'+str(ell_step[ell_idx])] = np.zeros(len(moment_dict['s']))
+
     if use_moments:
         # Initalize the moments dictionary for data storage
         moment_dict = {}
         
         # Set s and initialize B to 0
         moment_dict['s'] = s_values
+        moment_dict['N'] = np.zeros(len(moment_dict['s']))
+        
         
         # For each ell initialize W_ell
         for ell_idx in range(len(ell_step)):
             moment_dict['mu1_'+str(ell_step[ell_idx])] = np.zeros(len(moment_dict['s']))
             moment_dict['mu2_'+str(ell_step[ell_idx])] = np.zeros(len(moment_dict['s']))
             moment_dict['mu3_'+str(ell_step[ell_idx])] = np.zeros(len(moment_dict['s']))
+            moment_dict['lin_gamma_sum_'+str(ell_step[ell_idx])] = np.zeros(len(moment_dict['s']))
+            moment_dict['quad_gamma_sum_'+str(ell_step[ell_idx])] = np.zeros(len(moment_dict['s']))
+            moment_dict['cubic_gamma_sum_'+str(ell_step[ell_idx])] = np.zeros(len(moment_dict['s']))
         
     # Initialize timing dict
     with open(tempDir+'timing_info.txt') as timeDic:
@@ -430,30 +448,68 @@ def Summation2PCF(data_file: str, rand_file: str, cfg_file: str, ell_max: int,
         else:
             corr_dict['xi'+str(ell_step[ell_idx])] = corr_dict[
                 'W'+str(ell_step[ell_idx])]/corr_dict['B']
+        # if use_moments:
+        # # actually calculate the moments here:
+        #     for s_idx in range(len(moment_dict['s'])):     
+        #         counts = []
+        #         # Start file timer
+        #         file_start_time = time.perf_counter()
+        #         for box_idx in range(total_boxes):
+        #             counts.append(np.load('./moments/'+datafileString+
+        #                                     '_'+cfg_file.split('.txt')[0]+'/'+
+        #                                     'gamma_{}_{}_p{}_of_{}.npy'.format(
+        #                                         s_idx,ell_step[ell_idx],
+        #                                         box_idx+1,total_boxes)))
+        #         # End file timer and update
+        #         file_end_time = time.perf_counter()
+        #         timing['T_FILESM'] += file_end_time - file_start_time
+                
+        #         counts = np.sum(counts, axis=0)
+        #         N = np.sum(counts)
+        #         mu1_hist = (1/N)*np.sum(centers*counts)
+        #         mu2_hist = (1/N)*np.sum((centers - mu1_hist)**2 *counts)
+        #         mu3_hist = (1/N)*np.sum((centers - mu1_hist)**3 *counts)
+        #         moment_dict['mu1_'+str(ell_step[ell_idx])][s_idx] = mu1_hist
+        #         moment_dict['mu2_'+str(ell_step[ell_idx])][s_idx] = mu2_hist
+        #         moment_dict['mu3_'+str(ell_step[ell_idx])][s_idx] = mu3_hist
+
         if use_moments:
         # actually calculate the moments here:
             for s_idx in range(len(moment_dict['s'])):     
-                counts = []
+                #counts = []
                 # Start file timer
                 file_start_time = time.perf_counter()
-                for box_idx in range(total_boxes):
-                    counts.append(np.load('./moments/'+datafileString+
-                                            '_'+cfg_file.split('.txt')[0]+'/'+
-                                            'gamma_{}_{}_p{}_of_{}.npy'.format(
-                                                s_idx,ell_step[ell_idx],
-                                                box_idx+1,total_boxes)))
+                t = Table.read('./moments/'+datafileString+ 
+                                '_'+cfg_file.split('.txt')[0]+'/'+'gamma_{}_{}.fits'.format(
+                                    s_idx, 
+                                    ell_step[ell_idx],
+                                ))
+                N = sum(np.array(t[:]['N']))
+                lin_gamma_sum = sum(np.array(t[:]['Linear_Sum']))
+                quad_gamma_sum = sum(np.array(t[:]['Quadratic_Sum']))
+                cubic_gamma_sum = sum(np.array(t[:]['Cubic_Sum']))
+
+                mu1 = (1/N)*lin_gamma_sum
+                mu2 = (1/N)*quad_gamma_sum - mu1**2
+                mu3 = (1/N)*cubic_gamma_sum - (3*mu1/N)*quad_gamma_sum + 2*(mu1**3)
+                
                 # End file timer and update
                 file_end_time = time.perf_counter()
                 timing['T_FILESM'] += file_end_time - file_start_time
                 
-                counts = np.sum(counts, axis=0)
-                N = np.sum(counts)
-                mu1_hist = (1/N)*np.sum(centers*counts)
-                mu2_hist = (1/N)*np.sum((centers - mu1_hist)**2 *counts)
-                mu3_hist = (1/N)*np.sum((centers - mu1_hist)**3 *counts)
-                moment_dict['mu1_'+str(ell_step[ell_idx])][s_idx] = mu1_hist
-                moment_dict['mu2_'+str(ell_step[ell_idx])][s_idx] = mu2_hist
-                moment_dict['mu3_'+str(ell_step[ell_idx])][s_idx] = mu3_hist
+                moment_dict['mu1_'+str(ell_step[ell_idx])][s_idx] = mu1
+                moment_dict['mu2_'+str(ell_step[ell_idx])][s_idx] = mu2
+                moment_dict['mu3_'+str(ell_step[ell_idx])][s_idx] = mu3
+                moment_dict['lin_gamma_sum_'+str(ell_step[ell_idx])][s_idx] = lin_gamma_sum
+                moment_dict['quad_gamma_sum_'+str(ell_step[ell_idx])][s_idx] = quad_gamma_sum
+                moment_dict['cubic_gamma_sum_'+str(ell_step[ell_idx])][s_idx] = cubic_gamma_sum
+                moment_dict['N'][s_idx] = N
+
+                # os.remove('./moments/'+datafileString+ 
+                #            '_'+cfg_file.split('.txt')[0]+'/'+'gamma_{}_{}.fits'.format(
+                #                s_idx, 
+                #                ell_step[ell_idx],
+                #            ))
     
     # PS verb for file writing
     if verbose:

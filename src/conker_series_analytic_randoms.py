@@ -25,6 +25,7 @@ import numpy as np
 
 # astropy fits required for file reading/writing
 from astropy.io import fits
+from astropy.table import Table
 
 # =================== CONKER CONVOLVE PER PARTITION ========================= #
 
@@ -228,8 +229,8 @@ class ConKerBox:
 
         if use_moments:
             ftype = 'fits'
-            centers = np.load('./params/centers.npy')
-            edges = np.load('./params/edges.npy')
+            # centers = np.load('./params/centers.npy')
+            # edges = np.load('./params/edges.npy')
             
             try:
                 os.makedirs('./moments/'+ self.datafileString+'_'+self.cfg_file.split('.txt')[0])
@@ -540,8 +541,11 @@ class ConKerBox:
                                                 weights=self.data_0[wts1])[0]
                 # Map the random galaxies to a grid 
                 # Normalize this grid to the overall sum of data weights
-                self.R_g_0 = (self.nDnR_0[wts1][0]/self.nDnR_0[wts1][1])*\
-                                np.histogramdd(rand_XYZ_0,
+                # self.R_g_0 = (self.nDnR_0[wts1][0]/self.nDnR_0[wts1][1])*\
+                #                 np.histogramdd(rand_XYZ_0,
+                #                                bins=self.grid_edges,
+                #                                weights=self.rand_0[wts1])[0]
+                self.R_g_0 = np.histogramdd(rand_XYZ_0,  #ANALYTIC_CHANGE
                                                bins=self.grid_edges,
                                                weights=self.rand_0[wts1])[0]
                 if ell_idx==0:
@@ -603,7 +607,7 @@ class ConKerBox:
                 #                 np.histogramdd(rand_XYZ,
                 #                                bins=self.grid_edges,
                 #                                weights=self.rand[wts2])[0]
-                self.R_g = (self.nDnR[wts1][0] * P_angular_grid*P_R_grid * self.g_s**3)
+                self.R_g = (self.nDnR[wts1][0]*P_angular_grid*P_R_grid*self.g_s**3)
                 # self.R_g *= np.sum(self.D_g)/np.sum(self.R_g)
                 
             else:
@@ -613,7 +617,7 @@ class ConKerBox:
                 #                 np.histogramdd(rand_XYZ,
                 #                                bins=self.grid_edges,
                 #                                weights=self.rand[wts2])[0]
-                self.R_g = (self.nDnR[wts1][0] * P_angular_grid*P_R_grid * self.g_s**3)
+                self.R_g = (self.nDnR[wts1][0]*P_angular_grid*P_R_grid * self.g_s**3)
                 # self.R_g = (P_angular_grid*P_R_grid * self.g_s**3)
                 # self.R_g *= np.sum(self.D_g)/np.sum(self.R_g)
                 
@@ -833,8 +837,7 @@ class ConKerBox:
                             # Start file timer
                             file_start_time_W = time.perf_counter()
                             
-                            B_i_0_0_RE_well = np.load(
-                                                        tempDirRand+'B_{}_0_0_RE_w{}_p{}_of_{}.npy'.format(
+                            B_i_0_0_RE_well = np.load(tempDirRand+'B_{}_0_0_RE_w{}_p{}_of_{}.npy'.format(
                                         s_idx,self.ell_step[ell_idx], self.box_idx+1,self.total_boxes))
                             # End file timer and update
                             file_end_time_W = time.perf_counter()
@@ -844,8 +847,7 @@ class ConKerBox:
                             # Start file timer
                             file_start_time_W = time.perf_counter()
                             
-                            B_i_0_0_RE_well = np.load(
-                                                        tempDirRand+'B_{}_0_0_RE_p{}_of_{}.npy'.format(
+                            B_i_0_0_RE_well = np.load(tempDirRand+'B_{}_0_0_RE_p{}_of_{}.npy'.format(
                                                     s_idx,self.box_idx+1,self.total_boxes))
                             # End file timer and update
                             file_end_time_W = time.perf_counter()
@@ -853,25 +855,74 @@ class ConKerBox:
                         
 
                 if use_moments:
-                    eta_data = norm* self.mask*(self.D_g_0-self.R_g_0) * W_i_ell_m_RE*self.mask # W0*W1
+                    # eta_data = norm* self.mask*(self.D_g_0-self.R_g_0) * W_i_ell_m_RE*self.mask # W0*W1
+                    # eta_rand = (self.R_g_0*self.mask) * B_i_0_0_RE_well*self.mask # B0*B1
+                    # res = np.zeros(eta_data.shape, dtype=float)
+                    # gamma_s_ell = np.divide(eta_data, eta_rand, out=res, where=eta_rand!=0)
+                    # cond = gamma_s_ell != 0
+                    # gamma_s_ell_masked = gamma_s_ell[cond]
+                    # counts, _ = np.histogram(gamma_s_ell_masked.flatten(), edges)
+
+                    # # Start file timer
+                    # file_start_time_W = time.perf_counter()
+                    
+                    # np.save('./moments/'+self.datafileString+
+                    #    '_'+self.cfg_file.split('.txt')[0]+'/'+'gamma_{}_{}_p{}_of_{}'.format(
+                    #                     s_idx,self.ell_step[ell_idx],
+                    #                     self.box_idx+1,self.total_boxes),
+                    #         counts)
+                    # # End file timer and update
+                    # file_end_time_W = time.perf_counter()
+                    # self.file_time += file_end_time_W - file_start_time_W
+                    eta_data = norm*self.mask*(self.D_g_0-self.R_g_0)*W_i_ell_m_RE*self.mask # W0*W1
                     eta_rand = (self.R_g_0*self.mask) * B_i_0_0_RE_well*self.mask # B0*B1
                     res = np.zeros(eta_data.shape, dtype=float)
+                    rand_cond = eta_rand == 0
+                    empty_data = eta_data[rand_cond]
                     gamma_s_ell = np.divide(eta_data, eta_rand, out=res, where=eta_rand!=0)
                     cond = gamma_s_ell != 0
                     gamma_s_ell_masked = gamma_s_ell[cond]
-                    counts, _ = np.histogram(gamma_s_ell_masked.flatten(), edges)
+                    if self.box_idx ==  8:
+                        print('eta_data length: ', eta_data.shape)
+                        print('eta_data sum: ', np.sum(eta_data))
+                        print('eta_rand length: ', eta_rand.shape)
+                        print('eta_rand sum: ', np.sum(eta_rand))
+                        print('gamma_s_ell: ', np.sum(gamma_s_ell))
+                        print('gamma_s_ell_masked: ', sum(gamma_s_ell_masked))
+                        print('gamma_s_ell_masked squared: ', sum(gamma_s_ell_masked**2))
+                        print('masked_data sum: ', np.sum(empty_data))
+                        
+                    n_cells = len(gamma_s_ell_masked)
+                    lin_gamma_sum = sum(gamma_s_ell_masked)
+                    quad_gamma_sum = sum(gamma_s_ell_masked**2)
+                    #print('successful adding of gamma squareds')
+                    cubic_gamma_sum = sum(gamma_s_ell_masked**3)
+                    #print('successful adding of gamma cubeds')
 
-                    # Start file timer
-                    file_start_time_W = time.perf_counter()
+                    if self.box_idx == 0:
+                        arr = np.zeros((self.total_boxes, 4))
+                        t = Table(arr, 
+                                  names = ('N', 'Linear_Sum', 'Quadratic_Sum', 'Cubic_Sum'), 
+                                  dtype = (int, float, float, float))
+                        t.write('./moments/'+self.datafileString+ 
+                                '_'+self.cfg_file.split('.txt')[0]+'/'+'gamma_{}_{}.fits'.format(
+                                    s_idx, 
+                                    self.ell_step[ell_idx]
+                                ))
                     
-                    np.save('./moments/'+self.datafileString+
-                       '_'+self.cfg_file.split('.txt')[0]+'/'+'gamma_{}_{}_p{}_of_{}'.format(
-                                        s_idx,self.ell_step[ell_idx],
-                                        self.box_idx+1,self.total_boxes),
-                            counts)
-                    # End file timer and update
-                    file_end_time_W = time.perf_counter()
-                    self.file_time += file_end_time_W - file_start_time_W
+                    t = Table.read('./moments/'+self.datafileString+ 
+                                    '_'+self.cfg_file.split('.txt')[0]+'/'+'gamma_{}_{}.fits'.format(
+                                        s_idx, 
+                                        self.ell_step[ell_idx]
+                                    ), format = 'fits')
+                    
+                    t[self.box_idx] = [n_cells, lin_gamma_sum, quad_gamma_sum, cubic_gamma_sum]
+
+                    t.write('./moments/'+self.datafileString+ 
+                            '_'+self.cfg_file.split('.txt')[0]+'/'+'gamma_{}_{}.fits'.format(
+                                s_idx, 
+                                self.ell_step[ell_idx]
+                            ), overwrite = True)
         
         # PS to mark the end of a partition region
         print('Finished partition {} of {}'.format(self.box_idx+1,
@@ -892,7 +943,7 @@ def interpolate_radial_prob(r, wts, dr=15):
     P_R_interp = InterpolatedUnivariateSpline(bin_centers, P_R_discrete, k=1)
     return P_R_interp
 
-def interpolate_angular_prob(alpha, sindelta, wts, dalpha=0.4, dsindelta = 0.004):
+def interpolate_angular_prob(alpha, sindelta, wts, dalpha=0.4, dsindelta = 0.0005):
     # print(dalpha, dsindelta)
     alpha *= np.pi/180
     dalpha *= np.pi/180
@@ -955,7 +1006,7 @@ def ConKerConvolveCatalog(data_file: str, rand_file: str, cfg_file: bool,
                           store_rand: str, ell_max: int, verbose: bool,
                           ftype: str = 'fits', use_moments=False, use_oqe=False,
                           data_file2=None, rand_file2=None, zrange=None,
-                          dr=15, dalpha=0.4, dsindelta = 0.004):
+                          dr=15, dalpha=0.4, dsindelta = 0.0005):
     # A function to run the convolution step of the algorithm in series
     # Wraps the ConKerBox radial convolution for every partition
     
